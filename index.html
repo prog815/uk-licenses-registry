@@ -33,7 +33,8 @@
       "https://m.vk.ru/alekseyenin",
       "https://t.me/AlekseyEnin",
       "https://max.ru/channel_prog815",
-      "https://www.linkedin.com/in/eavprog/"
+      "https://www.linkedin.com/in/eavprog/",
+      "https://x.com/EninAleksey"
     ]
   }
 }
@@ -96,6 +97,7 @@
   a:hover{text-decoration:underline;}
   .wrap{max-width:980px;margin:0 auto;padding:0 14px}
 
+  /* Баннер хаба (v1.0.1 — адаптивный, с тёмной темой) */
   .klassik-banner{display:block;max-width:1200px;margin:0 auto;padding:8px 16px;text-decoration:none;opacity:.9}
   .klassik-banner:hover{opacity:1}
   .klassik-banner img{display:block;width:100%;height:auto}
@@ -225,6 +227,7 @@
   .chip a{color:var(--brand); text-decoration:none}
   .chip a:hover{text-decoration:underline}
 
+  /* Красная плашка аннулирования — 3 ветки (продуктовое ядро УК) */
   .note-excl{
     font-size:12.5px; color:var(--bad); font-weight:500;
     background:var(--bad-bg); border:1px solid var(--bad-bd);
@@ -310,6 +313,7 @@
 </head>
 <body>
 
+<!-- Ссылка на центральный хаб (v1.0.1) -->
 <a class="klassik-banner" href="https://prog815.github.io/" title="На главную — все справочники">
   <img src="https://prog815.github.io/banner.svg?v=1.0.1" alt="Экосистема «Классик» — все справочники">
 </a>
@@ -363,23 +367,24 @@
     <div class="links">
       <div>
         <div class="row-label">Источник данных (машиночитаемый снимок):</div>
-        <a href="https://www.cbr.ru/vfs/finmarkets/files/supervision/list_managementcompanies.xlsx" target="_blank" rel="noopener">Банк России — Реестр лицензий управляющих компаний (Excel)</a>
+        <a href="https://cbr.ru/vfs/finmarkets/files/supervision/list_managementcompanies.xlsx" target="_blank" rel="noopener">Банк России — Реестр лицензий управляющих компаний (Excel)</a>
       </div>
       <div>
         <div class="row-label">Первоисточники для сверки:</div>
         <a href="https://www.cbr.ru/registries/rsci/activity_uk_if/" target="_blank" rel="noopener">Реестр УК на сайте Банка России</a> ·
-        <a href="https://github.com/prog815/uk-licenses-registry#readme" target="_blank" rel="noopener" title="Исходный код и описание справочника">О справочнике</a>
+        <a href="https://github.com/prog815/uk-licenses-registry#readme" target="_blank" rel="noopener" title="Исходный код и описание справочника (откроется текст README)">О справочнике</a>
       </div>
       <div>
         <div class="row-label">Экосистема проектов:</div>
-        <a href="https://prog815.github.io/" title="Перейти на центральный хаб «Классик»">Центральный хаб «Классик»</a>
+        <a href="https://prog815.github.io/" target="_blank" rel="noopener" title="Перейти на центральный хаб «Классик»">Центральный хаб «Классик»</a>
       </div>
       <div>
         <div class="row-label">Обсуждение проекта и обратная связь:</div>
         <a href="https://m.vk.ru/alekseyenin" target="_blank" rel="me noopener">ВКонтакте</a> ·
         <a href="https://t.me/AlekseyEnin" target="_blank" rel="me noopener">Telegram</a> ·
         <a href="https://max.ru/channel_prog815" target="_blank" rel="me noopener">MAX</a> ·
-        <a href="https://www.linkedin.com/in/eavprog/" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://www.linkedin.com/in/eavprog/" target="_blank" rel="me noopener">LinkedIn</a> ·
+        <a href="https://x.com/EninAleksey" target="_blank" rel="me noopener">X</a>
       </div>
     </div>
 
@@ -409,6 +414,9 @@
   var view = { list: [], shown: 0 };
   var loadingInterval = null;
 
+  // Миграция на хаб: данные читаются отсюда (тот же origin => CORS не нужен)
+  var HUB_DATA = 'https://prog815.github.io/data/uk_licenses/';
+
   // ── чистые функции (без DOM) ──
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -437,6 +445,16 @@
     return html;
   }
 
+  // Устойчивое форматирование даты: DD.MM.YYYY проходит как есть, ISO YYYY-MM-DD переформатируется
+  function formatDate(s){
+    if(!s) return '';
+    s = String(s).trim();
+    if(s.indexOf('.') !== -1) return s;
+    var p = s.split('-');
+    if(p.length === 3 && /^\d{4}$/.test(p[0])) return p[2] + '.' + p[1] + '.' + p[0];
+    return s;
+  }
+
   function mapRecord(it){
     return {
       id: String(it['ID'] || '').trim(),
@@ -460,7 +478,7 @@
   }
 
   // Токен похож на домен/URL? Тогда сравниваем домен ЦЕЛИКОМ (не подстрокой).
-  // Не домен: email (есть @), даты/числа (24.11.2026), адресные сокращения (г.москва, ул.ленина).
+  // Не домен: email (есть @), даты/числа (01.07.2010), адресные сокращения (г.москва, ул.ленина).
   function domainToken(t){
     if(!t || t.indexOf('@') !== -1) return null;
     if(/^(г|ул|д|стр|оф|п|пр|пер|обл|т)\./.test(t)) return null;
@@ -603,11 +621,9 @@
     try{
       startLoadingTicker();
 
-      var base = location.pathname.replace(/index\.html$/, '');
-      if(base.charAt(base.length - 1) !== '/') base += '/';
-
-      var raw = await loadJsonGz(base + 'uk_licenses.json.gz');
-      META = await loadJsonGz(base + 'uk_licenses_meta.json.gz');
+      // Чтение с хаба (миграция v2.0). Тот же origin => без CORS; cache:'no-cache' внутри loadJsonGz.
+      var raw = await loadJsonGz(HUB_DATA + 'uk_licenses.json.gz');
+      META = await loadJsonGz(HUB_DATA + 'uk_licenses_meta.json.gz');
 
       if(!Array.isArray(raw)) throw new Error('bad data shape');
 
@@ -616,7 +632,16 @@
       if(META){
         ACT_DATE = META.actualization_date || '—';
         var n = META.records_count || DATA.length;
-        els.footstats.textContent = 'В справочнике ' + fmt(n) + ' ' + plural(n, 'запись', 'записи', 'записей') + '.';
+
+        // Статистика футера: разбивка по статусам через plural() (контракт линейки)
+        var activeCount = 0, canceledCount = 0;
+        DATA.forEach(function(r){
+          if (r.status === 'Действующая') activeCount++;
+          else if (r.status.indexOf('Аннулиров') !== -1) canceledCount++;
+        });
+        els.footstats.textContent =
+          'В справочнике ' + fmt(n) + ' ' + plural(n, 'запись', 'записи', 'записей') + '. ' +
+          fmt(activeCount) + ' действующих · ' + fmt(canceledCount) + ' аннулированных. Все лицензии из выгрузки.';
         els.footdate.textContent = 'Данные актуальны на: ' + ACT_DATE;
 
         var statuses = fillSelect(els.filterStatus,
@@ -642,6 +667,10 @@
         } else {
           els.q.value = codeParam;
         }
+      } else {
+        // Поддержка ?q= (шаринг поискового запроса)
+        var qParam = urlParams.get('q');
+        if(qParam) els.q.value = qParam;
       }
 
       runSearch();
@@ -780,10 +809,10 @@
     if(r.ogrn) shareLines.push('ОГРН: ' + r.ogrn);
     if(r.inn) shareLines.push('ИНН: ' + r.inn);
     if(r.activity) shareLines.push('Вид деятельности: ' + r.activity);
-    if(r.date_issue) shareLines.push('Дата выдачи лицензии: ' + r.date_issue);
+    if(r.date_issue) shareLines.push('Дата выдачи лицензии: ' + formatDate(r.date_issue));
     if(r.term) shareLines.push('Срок действия: ' + r.term);
-    if(r.date_stop) shareLines.push('Дата прекращения действия: ' + r.date_stop);
-    if(r.date_cancel) shareLines.push('Дата аннулирования: ' + r.date_cancel);
+    if(r.date_stop) shareLines.push('Дата прекращения действия: ' + formatDate(r.date_stop));
+    if(r.date_cancel) shareLines.push('Дата аннулирования: ' + formatDate(r.date_cancel));
     if(r.address) shareLines.push('Адрес: ' + r.address);
     if(r.phones.length) shareLines.push('Телефоны: ' + r.phones.join(', '));
     if(r.emails.length) shareLines.push('Email: ' + r.emails.join(', '));
@@ -802,17 +831,17 @@
       details.push('<div title="Вид лицензируемой деятельности на финансовом рынке"><span class="lbl">Вид деятельности:</span> <span class="val">' + highlight(r.activity, queryTokens) + '</span></div>');
     }
     if(r.date_issue) {
-      details.push('<div title="Дата принятия Банком России решения о предоставлении лицензии"><span class="lbl">Лицензия выдана:</span> <span class="val">' + highlight(r.date_issue, queryTokens) + '</span></div>');
+      details.push('<div title="Дата принятия Банком России решения о предоставлении лицензии"><span class="lbl">Лицензия выдана:</span> <span class="val">' + highlight(formatDate(r.date_issue), queryTokens) + '</span></div>');
     }
     if(r.term) {
       details.push('<div title="Срок действия лицензии по данным реестра"><span class="lbl">Срок действия:</span> <span class="val">' + highlight(r.term, queryTokens) + '</span></div>');
     }
     // Даты прекращения/аннулирования — красным цветом (только для аннулированных)
     if(r.date_stop) {
-      details.push('<div title="Дата прекращения действия лицензии"><span class="lbl" style="color:var(--bad)">Прекращена:</span> <span class="val" style="color:var(--bad)">' + highlight(r.date_stop, queryTokens) + '</span></div>');
+      details.push('<div title="Дата прекращения действия лицензии"><span class="lbl" style="color:var(--bad)">Прекращена:</span> <span class="val" style="color:var(--bad)">' + highlight(formatDate(r.date_stop), queryTokens) + '</span></div>');
     }
     if(r.date_cancel) {
-      details.push('<div title="Дата принятия Банком России решения об аннулировании лицензии"><span class="lbl" style="color:var(--bad)">Аннулирована:</span> <span class="val" style="color:var(--bad)">' + highlight(r.date_cancel, queryTokens) + '</span></div>');
+      details.push('<div title="Дата принятия Банком России решения об аннулировании лицензии"><span class="lbl" style="color:var(--bad)">Аннулирована:</span> <span class="val" style="color:var(--bad)">' + highlight(formatDate(r.date_cancel), queryTokens) + '</span></div>');
     }
     if(r.address) {
       details.push('<div title="Адрес в пределах места нахождения, указанный в ЕГРЮЛ"><span class="lbl">Адрес:</span> <span class="val">' + highlight(r.address, queryTokens) + '</span></div>');
@@ -845,14 +874,14 @@
 
     var statusCls = r.status === 'Действующая' ? 'status-active' : 'status-bad';
 
-    // Красная плашка для аннулированных лицензий — 3 ветки
+    // Красная плашка для аннулированных лицензий — 3 ветки (продуктовое ядро УК)
     var noteHtml = '';
     if(r.status === 'Аннулированная'){
       var exclText;
       if(r.date_cancel){
-        exclText = 'Дата принятия решения об аннулировании: ' + r.date_cancel + '.';
+        exclText = 'Дата принятия решения об аннулировании: ' + formatDate(r.date_cancel) + '.';
       } else if(r.date_stop){
-        exclText = 'Дата прекращения действия лицензии: ' + r.date_stop + '. Дата решения об аннулировании в выгрузке не указана.';
+        exclText = 'Дата прекращения действия лицензии: ' + formatDate(r.date_stop) + '. Дата решения об аннулировании в выгрузке не указана.';
       } else {
         exclText = 'Даты прекращения и аннулирования в выгрузке не указаны.';
       }
